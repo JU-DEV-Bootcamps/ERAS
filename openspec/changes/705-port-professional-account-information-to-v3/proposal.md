@@ -1,6 +1,7 @@
 # Proposal
 
 **Status:** Approved
+**Plan:** Approved
 
 ## Why
 
