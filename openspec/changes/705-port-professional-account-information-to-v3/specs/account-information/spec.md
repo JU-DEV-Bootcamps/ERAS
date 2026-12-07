@@ -68,7 +68,7 @@ The v3 page SHALL let the user change their Employee ID, Department, Phone, Abou
 
 #### Scenario: AC-21 A professional's profile form has no Position
 **Side:** FE-React
-- **GIVEN** a signed-in user with the role "ERAS Professional" [NEEDS CLARIFICATION: issue ERAS#705 lists Position as an editable profile field and mentions no professional info section, while v2 and change 704 move a professional's Position into the professional info section (with Faculty, Office Hours, Subjects Taught and Courses) shown in place of the summary panel. Follow v2, as this spec does, or follow the issue?]
+- **GIVEN** a signed-in user with the role "ERAS Professional"
 - **WHEN** they choose "Edit" in the profile card
 - **THEN** the form shows Employee ID, Department, Phone and About as editable fields and no Position field
 - **AND** saving the form does not send a position value to the backend

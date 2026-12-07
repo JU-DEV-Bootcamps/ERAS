@@ -1,6 +1,6 @@
 # Proposal
 
-**Status:** Draft
+**Status:** Approved
 
 ## Why
 
@@ -34,9 +34,14 @@ In ERAS v3 (the React client) the "ERAS Professional" cannot open Account & Info
 ## Assumptions
 
 - A1: A user with several ERAS roles gets the professional info section only when "ERAS Professional" is their first role in v2's order (Administrator, Officer, Professional), as in v2 and change 704.
-- A2: Empty Position, Faculty and Office Hours show "—", as the empty fields of change 704 (AC-6 there); v2 shows them blank.
-- A3: When the professional profile cannot be loaded, v3 shows "We couldn't load the professional information." and no Edit in that section (AC-9); v2 only logs the error. This follows change 704's load error (AC-7 there).
 - A4: The profile card and the professional info section can each be in edit mode on its own, as in v2.
 - A5: The two-column and one-column layout of change 704 (AC-17, AC-18 there) applies to the professional info section as the right panel; no new AC.
 
 ## Clarifications
+
+### Session 2026-12-07
+
+- Q: Issue ERAS#705 lists Position in the profile form and both counts; v2 shows a professional info section instead. Which does v3 follow? → A: v2: the professional info section replaces the summary, Position is edited only there, no Active Assessments count (AC-6, AC-21: confirmed; marker removed)
+- Q: Empty professional fields and a failed load: as v2 (blank, no message) or as change 704? → A: as change 704: "—" for empty Position, Faculty and Office Hours, and "We couldn't load the professional information." with no Edit (AC-8, AC-9: confirmed; former A2 and A3)
+- Settled from the code: with no saved professional data the backend returns an empty professional profile, not an error (AC-8); the backend also requires Faculty (AC-12).
+- Status after this session: Clarified
