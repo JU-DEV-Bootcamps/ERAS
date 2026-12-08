@@ -76,3 +76,10 @@ Assumptions recorded at proposal time (2026-12-04), for the reviewer to confirm:
 - **New job in parallel** with `test` (no `needs`), so a contract failure shows even when tests fail.
 
 ## Validation log
+
+- Skipped: no BE controller or FE change (CI job, tool manifest and a startup guard in `Program.cs`).
+- Verified 2026-12-07: no gaps, no drift, gates green. ERAS-BE `1c26b9b8` (JU-DEV-Bootcamps/ERAS-BE#591,
+  squash-merged) changes only the five files of Impact; in `mcr.microsoft.com/dotnet/sdk:8.0`,
+  `dotnet build Eras.sln -warnaserror` 0 warnings, `dotnet format --verify-no-changes` clean (LF checkout),
+  `dotnet test` 2168 passed with 89.5 % line coverage; the `openapi` job is green on the PR and fails without
+  the guard (runs 47465537689, 47465897955, 47466275947).
