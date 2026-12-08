@@ -40,10 +40,10 @@ Backend, used as is (`ERAS-BE/src/Eras.Api/Controllers/UsersController.cs`, base
 **Choice:** `AccountInformationPage` computes `isProfessional = primaryRole(roles, roleNames) === 'professional'`. When true, the right `Panel` (labelled "Professional information") holds the new `ProfessionalInfoSection`; otherwise it keeps `ProfileSummary` (AC-6, AC-7). The same flag goes to `ProfileEditForm` as `showPosition={!isProfessional}` (AC-21). The page keeps one `isEditing` state for the card and the section has its own, so each panel edits on its own, as in v2 (A4).
 **Alternative:** `canAccess(roles, ['professional'])`. → It is true for an Administrator who also holds the Professional role, while v2 shows that user the summary (A1).
 
-### D3. Professional profile: one query, enabled only for the Professional, and one mutation
+### D3. Professional profile: one query, asked only by the Professional's section, and one mutation
 **Choice:**
 - `api.ts` gains `getMyProfessionalProfile(client, signal)` (`GET /users/me/professional-profile`, parsed by `professionalProfileSchema`) and `updateMyProfessionalProfile(client, body)` (`PUT /users/me/professional-profile`, answer not read).
-- New `use-my-professional-profile.ts`: `useQuery` with key `['account-information', 'professional-profile']`, `enabled` only when the page passes `isProfessional`, `refetchOnWindowFocus: false`, as `useMyProfile`. A non-professional never sends the request, which the backend would refuse with 403 anyway (AC-7).
+- New `use-my-professional-profile.ts`: `useQuery` with key `['account-information', 'professional-profile']`, `refetchOnWindowFocus: false`, as `useMyProfile`, and no `enabled` flag: only `ProfessionalInfoSection` calls it, and the page mounts that section only when `isProfessional` (D2). A non-professional therefore never sends the request, which the backend would refuse with 403 anyway (AC-7). (Amended during `/sdd-verify`: the plan first named an `enabled` flag, which the mounting rule makes redundant.)
 - New `use-update-my-professional-profile.ts`: `useMutation` that invalidates that key on success, so the section shows what the backend stored (AC-11).
 - `professionalProfileSchema` reads `position`, `faculty`, `officeHours` as `string | null`, optional, and `subjectsTaught` and `courses` as arrays defaulting to `[]`; a missing value shows "—" or no chip / row (AC-8).
 **Alternative:** fetch inside `useMyProfile`. → It would couple two endpoints with different policies in one query and a failure of one would hide the other (AC-9 vs 704's AC-7).
@@ -65,6 +65,12 @@ Backend, used as is (`ERAS-BE/src/Eras.Api/Controllers/UsersController.cs`, base
 **Choice:**
 - `src/app/theme.ts`: `ProfileTone` gains `yellow` (`#FEF9C3` / `#854D0E`, v2's `.icon-yellow`); `ProfileTokens` gains `professional` with v2's values: section gap 28px, tile grid gap 24px 32px, section title 500 weight with letter spacing -0.04em and 16px below, chip padding 6px 14px, radius 999px, `#DBEAFE` / `#1E40AF`, 10px gap; table header `#F8FAFC` with 12px 16px padding, cell 14px 16px padding with top border `#F1F5F9`, 8px end radius, course code weight 600.
 - `src/core/i18n/en.ts`, `es.ts`, `pt-BR.ts`: `accountInformation.professional.*` (region label, the four labels, the two section titles, the two table headers, the five form labels, `loadError`, `saveError`, `edit`).
+**ADR:** ADR-0016
+
+### D7. The panels fill the content height on a wide screen (validation round 1)
+**Choice:** v2's `.container` and both sections have `height: 100%` above 1100px, so the panels reach the bottom of the content area and Edit sits at the bottom; below that, `height: auto`. In v3 the shell's content column already spans the screen height, but it is not a flex container, so `AccountInformationPage` gives its grid `minHeight: calc(100vh - <palette.labels.shell.header.height>)` on a wide screen only (`md`, design D7 of 704) and nothing on a narrow one. The grid's single row stretches, the panels with it, and the card and section push Edit down as they already do. It applies to every role, since the layout is shared.
+**Alternative:** make the shell's content column a flex column and let the page grow. → It changes the shared shell for one page; the page-only rule reads the same header token the shell uses.
+**Spacing (developer's request, same round):** v2's page padding is `24px 0 16px`; v3 uses `24px 0` (`labels.profile.page.padding`), so the space below the panels equals the space above them. A deliberate difference from v2.
 **ADR:** ADR-0016
 
 ## Changes by layer

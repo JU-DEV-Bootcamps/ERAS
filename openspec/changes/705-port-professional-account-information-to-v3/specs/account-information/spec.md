@@ -1,8 +1,18 @@
 # Spec Delta
 
-## MODIFIED Requirements
+## REMOVED Requirements
 
 ### Requirement: The user menu opens Account & Information in v3
+**Reason**: It kept the "ERAS Professional" out of the v3 page until the professional info section existed; this change adds that section and opens the page to every role.
+**Migration**: Replaced by "The user menu opens Account & Information for every role in v3" (AC-1..AC-5). The tests of 704's AC-1, AC-2 and AC-20 are re-tagged to AC-1, AC-2 and AC-5; those of 704's AC-3 and AC-19 are rewritten as AC-3 and AC-4.
+
+### Requirement: The user edits their own profile in v3
+**Reason**: It offered Position to every role; v3 now keeps a professional's Position in the professional info section, as v2.
+**Migration**: Replaced by "The user edits their own profile in v3, Position aside for professionals" (AC-17..AC-21). The tests of 704's AC-10..AC-13 are re-tagged to AC-17..AC-20.
+
+## ADDED Requirements
+
+### Requirement: The user menu opens Account & Information for every role in v3
 The v3 user menu SHALL offer every signed-in user the option "Account and Information", which opens the page "Account & Information" with that title in the header.
 
 #### Scenario: AC-1 Officer opens the page from the user menu
@@ -36,7 +46,7 @@ The v3 user menu SHALL offer every signed-in user the option "Account and Inform
 - **WHEN** they open the user menu and choose "Account and Information"
 - **THEN** the page "Account & Information" opens with the profile card and the summary panel
 
-### Requirement: The user edits their own profile in v3
+### Requirement: The user edits their own profile in v3, Position aside for professionals
 The v3 page SHALL let the user change their Employee ID, Department, Phone, About and, unless their role is "ERAS Professional", Position in a form that shows name, email and role read-only, SHALL save them through the backend, and SHALL then show the saved values on the page.
 
 #### Scenario: AC-17 Edit opens the form with the current values
@@ -72,8 +82,6 @@ The v3 page SHALL let the user change their Employee ID, Department, Phone, Abou
 - **WHEN** they choose "Edit" in the profile card
 - **THEN** the form shows Employee ID, Department, Phone and About as editable fields and no Position field
 - **AND** saving the form does not send a position value to the backend
-
-## ADDED Requirements
 
 ### Requirement: The professional info section replaces the summary panel for professionals in v3
 The v3 page SHALL show, to a user whose role is "ERAS Professional", the professional info section in place of the summary panel, with their Position, Faculty, Office Hours, Active Interventions, Subjects Taught and Courses Currently Teaching from the backend, and SHALL keep the summary panel and no professional info section for every other role.
