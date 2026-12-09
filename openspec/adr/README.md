@@ -45,6 +45,7 @@ Skills never fill these fields or set `Accepted`. `check-adr.sh` fails for an Ac
 | ADR | Title | Status | Superseded by |
 |---|---|---|---|
 | [ADR-0004](0004-read-user-manuals-from-repository-files.md) | Read user manuals from files managed in the repository | Accepted | — |
+| [ADR-0018](0018-return-api-errors-as-problem-details.md) | Return every API error as Problem Details | Proposed | — |
 
 ### frontend
 

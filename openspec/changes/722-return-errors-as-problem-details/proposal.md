@@ -1,0 +1,70 @@
+# Proposal
+
+**Status:** Approved
+**Plan:** Approved
+
+## Why
+
+The backend returns errors in at least four shapes: a plain string, `{ statusCode, message, detailed }` with the stack trace in `detailed`, `{ status, message }`, `{ code, message }` and others. Each web client needs a special case per endpoint, and some 500 responses expose internals. Every error should follow one standard, the Problem Details format (RFC 9457), with a trace id that leads to the server log. Issue: ERAS#722 (B2 of ERAS#721)
+
+## What Changes
+
+- Every error response of the API uses the Problem Details format with the content type `application/problem+json`: a title, the status, a detail the user can read and a `traceId`.
+- Validation errors (400) list the messages per field.
+- Unexpected errors (500) return a generic title and detail, never a stack trace, an exception type or an internal message. The full exception is logged with the same trace id.
+- The user manuals errors keep their stable error code.
+- Both web clients read the new format. ERAS-FE (Angular, in production) keeps showing the same messages to the user. ERAS-FE-React keeps showing its own translated texts.
+
+**Out of scope** (agreed with the owner of ERAS#715 on 2026-12-08):
+- The two Cosmic Latte errors that return the stack trace. The other 16 errors that the Cosmic Latte endpoints build by hand are in scope (Clarifications 2026-12-09).
+- Any other leak found by the spike ERAS#714 outside the global error handling.
+
+Both belong to ERAS#715. Successful responses, and errors produced outside the backend (nginx, Keycloak), do not change.
+
+## Capabilities
+
+### New Capabilities
+- `api-error-responses`: the format of every error the API returns and how the web clients show it.
+
+### Modified Capabilities
+- None. The user manuals requirement "Each manuals failure has its own error code" keeps its behavior. AC-8 proves the code survives the new format.
+
+## Impact
+
+- **Submodules:** BE + FE + FE-React
+- **Roles / who can do what:** no change.
+- **API contract:** every error body changes to Problem Details. This is a cross-cutting BE↔client contract, so the BE error handling, the ERAS-FE error helper and the ERAS-FE-React `ApiError` move together in this change. The parent ship PR bumps the three pointers together, so BE and FE deploy at the same time (details go to `design.md`).
+- **Data / migration:** no
+
+## Assumptions
+
+- A1: No environment shows internal details. #722 asks for no stack trace, and the developers read the details in the log through the `traceId`. This includes Development, even though ERAS#713 allows details there.
+- A2: The text the user reads does not change. The `detail` field carries the same friendly message each error has today, for example "Evaluation with Name Main already exists".
+- A3: The 500 message is the existing generic message: "An internal error has occurred. Please contact your administrator."
+- A4: An error with no body today, such as a 401 or a bare `NotFound()`, gets a Problem Details body with the standard title of its status.
+- A5: Responses with status 200 that carry `success: false` are not errors by status, so they keep their shape.
+
+## Clarifications
+
+- 2026-12-09, developer decision on Angular compatibility:
+  - The backend does not keep a transitional `message` field. Every web client moves to `detail` in this change.
+  - Because nothing protects a screen that is missed, the validation must be exhaustive, with no sampling and no assumptions:
+    - **Backend:** every endpoint is in scope. The inventory taken on 2026-12-09 at ERAS-BE 1c26b9b8 has 21 controllers, 111 endpoints, 84 error results built by hand and 34 catch blocks, plus the global error handling, the action error filter and the 403 handler. `design.md` lists every endpoint and every error path. AC-12 proves each one with an automated test.
+    - **ERAS-FE (Angular):** every place that reads an API error is in scope: 14 reads in 11 files, plus the shared error helper and its 2 users, plus the user manuals service. `design.md` gives one task per place. `/sdd-validate-impl` triggers the error on every screen by hand and logs the result of each one.
+    - **ERAS-FE-React:** the single `ApiError` reader is in scope. Every feature that shows its message is checked by hand.
+
+### Session 2026-12-09
+
+- Q: The Cosmic Latte endpoints build 18 errors by hand, and the agreement leaves the two with the stack trace to ERAS#715. Does #722 convert the other 16? → A: Yes. #715 has no branch, PR or spec yet, so #722 will most likely merge first. #715 then only changes those two errors. (AC-12: changed, marker removed)
+- Direct fixes from the code at ERAS-BE 1c26b9b8:
+  - AC-2 now uses a student that does not exist (the update-user handler that the old example named is not called by any endpoint).
+  - AC-4 now uses the admin-only list of all assessments.
+  - AC-5 now uses the 409 of a duplicate feature flag.
+  (AC-2, AC-4, AC-5: changed)
+- Status after this session: Clarified
+
+### Session 2026-12-09 (during /sdd-plan)
+
+- Q: No React screen shows the API message (they show translated texts, ADR-0014). What does AC-11 prove? → A: The React client reads the new format. Its API error takes the status, the message from `detail` and the validation errors from `errors`, and the screens keep their translated texts. (AC-11: changed, moved to a new requirement)
+- Q: What happens to the five endpoints that catch every exception and answer 4xx with the internal message: login 401, reports top and poll top 404, risk count 400, and student answers 404 with the whole exception? → A: Those catch-all blocks are removed. A known business error keeps its status and message. An unexpected one becomes the generic 500 with a `traceId`. No response carries internal text. (AC-12: covered)
+- Status after this session: Clarified (the spec changed after its approval, so it needs a new human approval)
