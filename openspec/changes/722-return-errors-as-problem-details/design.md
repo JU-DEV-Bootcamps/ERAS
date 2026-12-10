@@ -83,18 +83,20 @@ The `traceId` is `Activity.Current?.Id ?? HttpContext.TraceIdentifier`, the valu
 ### D2. One exception handler replaces the error filter and the middleware
 **Choice:** A new `src/Eras.Api/Errors/ErasExceptionHandler.cs : IExceptionHandler` decides the response:
 - An `IErasException` gives its `StatusCode` and its `FriendlyMessage` as `detail`. When it is an `IErrorCodeException`, it also gives `code` as an extension.
-- `KeyNotFoundException` gives 404, `UnauthorizedAccessException` 401 and `ArgumentException` 400, with the standard title of the status and no detail. These keep the middleware's mapping, without exception text.
+- `KeyNotFoundException` gives 404, with the standard title of the status and no detail.
+- `ArgumentException` (and its subclasses `ArgumentNullException`, `ArgumentOutOfRangeException`) and `UnauthorizedAccessException` are **not** mapped: they fall into the generic 500. Inside an action they were a 500 before (the error filter), and they are server faults: an argument bug, or a file-system permission error on the attachments or manuals folder. A 400 would blame the user's input and a 401 would look like an expired session to the clients' auth handling. An input error the API means to report is an explicit `Problem(...)` 400 or a `BussinessException` (D4, D5).
 - Anything else gives 500 with the title "An unexpected error occurred" and `detail` = `Resources.GeneralMessage`.
 
 It logs like today:
 - An `IErasException` logs through `LogException()` (its severity).
-- Any other exception is logged at Error with the exception and `TraceId`.
+- A `KeyNotFoundException` is logged at Warning with the exception and `TraceId`.
+- Any other exception, `ArgumentException` and `UnauthorizedAccessException` included, is logged at Error with the exception and `TraceId`.
 
 `ErrorFilter`, `ErrorCodeResponse` and `ExceptionHandlerMiddleware` are deleted, together with their registrations in `Program.cs`.
 **Alternative:** Keep `ErrorFilter` and only change its body → two places would still decide errors, and exceptions outside actions would keep the old middleware.
 
 ### D3. The 403 handler writes Problem Details
-**Choice:** `ErasAuthorizationMiddlewareResultHandler` writes the 403 through `IProblemDetailsService`, with the detail "You do not have permission to access this resource.". It keeps the audit log. The 401 path stays with the default handler; status code pages (D1) give it a body.
+**Choice:** `ErasAuthorizationMiddlewareResultHandler` writes the 403 through `IProblemDetailsService.TryWriteAsync` (a client whose `Accept` takes no JSON still gets the 403, with no body, instead of an exception), with the detail "You do not have permission to access this resource.". It keeps the audit log. The 401 path stays with the default handler; status code pages (D1) give it a body.
 **Alternative:** Leave the 403 to status code pages → the specific detail that AC-4 requires would be lost.
 
 ### D4. Hand-built error results become `Problem(...)`, endpoint by endpoint
@@ -195,7 +197,7 @@ It stops reading `message` and `validationErrors`, and never keeps the body (ADR
 | F12 | `src/app/modules/lists/components/evaluacion-process/evaluation-process-list.component.ts:283` | `err.error.message` | helper | AC-9 |
 | F13 | `src/app/modules/students/students-list/new-student-modal/new-student-modal.component.ts:536` | string body, then `title` | helper | AC-9 |
 | F14 | `src/app/modules/students/students-list/students-list.component.ts:439` | string body | helper | AC-9 |
-| F15 | `src/app/modules/students/students-list/students-list.component.ts:702` | `error.error.errors` | verify only (already Problem Details) | AC-6 |
+| F15 | `src/app/modules/students/students-list/students-list.component.ts:702` | `error.error.errors` (throws when a 400 has no `errors`) | `errors ?? {}`; with no field errors, the helper's `detail` (the business 400s of E89) | AC-6, AC-9 |
 | F16 | `src/app/core/services/api/user-manuals.service.ts:36` | `code` from the body or blob | verify only (`code` kept) | AC-8 |
 
 ### Frontend v3 (`ERAS-FE-React/`)
@@ -352,7 +354,8 @@ Every endpoint of ERAS-BE at `1c26b9b8`: the error results and catch-alls writte
 
 Special cases (D5, D6):
 - **E28** (`AuthControllers.cs`): the login failure becomes `BussinessException(401)` in `KeycloakService`.
-- **E78** and **E81** (`ReportsController.cs`): an invalid UUID (and, in E78, non-numeric `VariableIds`) becomes an explicit 400.
+- **E78**, **E79**, **E80** and **E81** (`ReportsController.cs`): an invalid poll UUID (E78, E79, E81) and non-numeric `VariableIds` (E78, E80) become an explicit 400.
+- **E97** (`StudentsController.cs`): a non-positive student id or poll id becomes an explicit 400 "The student id and the poll id must be positive numbers.", checked before the handler (whose `ArgumentException` is a 500 under D2).
 - **E37 and E45**: only lines 58 and 192 stay as they are (ERAS#715). Their other paths follow the table.
 
 Totals:
@@ -392,6 +395,7 @@ Coverage gates: BE ≥ 25%, FE ≥ 15%, FE-React ≥ 15% (AGENTS.md §8.7).
 - [An Angular screen still reads an old field and shows its default text] → one task and one spec per place (F1–F16), plus the manual check of every screen in `/sdd-validate-impl`.
 - [Removing a catch-all changes a status. For example, an endpoint that answered 404 for any failure now answers 500 for an unexpected one] → intended (clarification 2026-12-09). Every removed catch-all has an AC-12 row with its new status, and the special cases (D5, D6) keep the expected 400 and 401.
 - [`KeyNotFoundException` thrown inside an action was a 500 and becomes a 404 (D2)] → it matches the meaning of the exception and the old middleware's mapping. The AC-12 rows show it.
+- [An `ArgumentException` thrown on purpose for bad input in a handler or repository (for example `ImportJobService` date checks) is a 500, not a 400 (D2)] → the same as before inside an action. E97 checks its ids in the controller first (D5), and the CosmicLatte endpoints keep their own `catch (ArgumentException)` 400. Turning the other throws into explicit 400s is a follow-up.
 - [Status code pages also fill bodiless 4xx results of downloads] → a download answers its error as Problem Details, and `user-manuals.service` already reads the blob as text (F16).
 - [Blast radius: every error of the API changes at once] → BE, ERAS-FE and ERAS-FE-React merge separately, but they deploy together from the parent pointers (Migration Plan).
 
@@ -407,3 +411,4 @@ Coverage gates: BE ≥ 25%, FE ≥ 15%, FE-React ≥ 15% (AGENTS.md §8.7).
 - Endpoints that answer status 200 with `BaseResponse { success: false }` (ADR-0018, Consequences).
 - `CosmicLatteController` lines 58 and 192 and the findings of spike ERAS#714 (ERAS#715).
 - The narrow catches of `InvalidOperationException` and `OperationCanceledException` return the exception message as `detail` (A2 keeps the text). Whether those messages are always safe for users belongs to ERAS#713.
+- The `ArgumentException`s thrown on purpose for bad input (`ImportJobService`, `EvaluationDateRangeValidator`, `StudentRepository`, `HeatMapRepository`) answer the generic 500 (D2). Turning them into `BussinessException(..., 400)` is a behavior change of its own.
