@@ -115,8 +115,9 @@ It logs like today:
 
 Narrow catches (`KeyNotFoundException`, `OperationCanceledException`, `InvalidOperationException`, `ArgumentException`, `NotFoundException`, `FileNotFoundException`) stay. Their result becomes `Problem(...)` (D4) or stays a bodiless result.
 
-Two endpoints relied on the catch-all for an expected input error, so they handle it explicitly:
+Three endpoints relied on the catch-all for an expected input error, so they handle it explicitly:
 - `GET api/v1/reports/polls/{Uuid}/risk-count`: `new Guid(Uuid)` threw `FormatException`. It becomes `Guid.TryParse`, which returns `Problem(detail: "The poll id is not a valid UUID.", statusCode: 400)`.
+- `GET api/v1/reports/polls/{Uuid}/top`: the same poll id check, plus `VariableIds` that are not numbers, which returns `Problem(detail: "VariableIds must be a comma-separated list of numbers.", statusCode: 400)`. Both answered 404 before. This case was found while implementing (2026-12-09).
 - `POST api/v1/auth/login`: see D6.
 
 **Alternative:** Keep the catches and only change the shape → they would keep returning exception messages (clarification 2026-12-09).
@@ -351,7 +352,7 @@ Every endpoint of ERAS-BE at `1c26b9b8`: the error results and catch-alls writte
 
 Special cases (D5, D6):
 - **E28** (`AuthControllers.cs`): the login failure becomes `BussinessException(401)` in `KeycloakService`.
-- **E81** (`ReportsController.cs`): an invalid UUID becomes an explicit 400.
+- **E78** and **E81** (`ReportsController.cs`): an invalid UUID (and, in E78, non-numeric `VariableIds`) becomes an explicit 400.
 - **E37 and E45**: only lines 58 and 192 stay as they are (ERAS#715). Their other paths follow the table.
 
 Totals:

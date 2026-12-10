@@ -68,3 +68,48 @@ Both belong to ERAS#715. Successful responses, and errors produced outside the b
 - Q: No React screen shows the API message (they show translated texts, ADR-0014). What does AC-11 prove? → A: The React client reads the new format. Its API error takes the status, the message from `detail` and the validation errors from `errors`, and the screens keep their translated texts. (AC-11: changed, moved to a new requirement)
 - Q: What happens to the five endpoints that catch every exception and answer 4xx with the internal message: login 401, reports top and poll top 404, risk count 400, and student answers 404 with the whole exception? → A: Those catch-all blocks are removed. A known business error keeps its status and message. An unexpected one becomes the generic 500 with a `traceId`. No response carries internal text. (AC-12: covered)
 - Status after this session: Clarified (the spec changed after its approval, so it needs a new human approval)
+
+## Validation log
+
+### 2026-12-09 – Round 1
+
+How to run: the local stack (`docker compose up --build`, AGENTS.md §3.4). Angular on :4200, React on :5173. Use the seed users of `Keycloak/realm-export.json`.
+
+| Ref | Scenario (steps) | Expected result | Result (✅/❌/n.a.) | Notes |
+|---|---|---|---|---|
+| AC-1 | As an Officer, create an evaluation named "Main" when one already exists (Evaluations) | Error message "Evaluation with Name Main already exists" | | |
+| AC-2 | Open the student list at `/students/999999` | "Student not found" | | |
+| AC-3 | Open a protected page in a private window (no login) | Redirected to login, no broken page | | |
+| AC-4 | As a Professional, open `/assessments` (admin-only list) | Access denied, the message is shown | | |
+| AC-5 | As an Admin, create a feature flag that already exists | Conflict message "Feature flag … already exists." | | |
+| AC-6 | Assessments of a student import with a required field missing (Import students CSV) | Dialog lists the invalid fields | | |
+| AC-7 | Trigger an unexpected error (for example stop the database) and read the response | Generic message, the trace id is in the log | | |
+| AC-8 | Download a manual that does not exist (Manuals page) | Message "This user manual does not exist." | | |
+| AC-9 | Each Angular screen below: force its error and read the message | Shows the message from `detail` | | |
+| AC-10 | Angular screens with a default text: force an error with no detail | The screen's default text | | |
+| AC-11 | React Profile page: save with a server error | The translated error text of the screen, no raw body | | |
+| AC-12 | Each endpoint with a 4xx/5xx answer (see design.md inventory) | Problem Details, no stack trace in any response | | |
+
+**Angular screens for AC-9 and AC-10** (one row each, from design.md F1–F16):
+
+| Ref | Screen | How to trigger the error | Expected | Result | Notes |
+|---|---|---|---|---|---|
+| F2 | Settings → configuration card | Save a configuration whose name already exists | Conflict detail shown | | |
+| F3 | Settings → Cosmic Latte | Save a configuration with the same name | Conflict detail shown | | |
+| F4 | Creatable input (a new option in a form) | Create an option that already exists | Detail shown | | |
+| F5 | Assessment detail → delete a student | Remove a student while the assessment has interventions | Toast with "has not removed anything, <detail>" | | |
+| F6 | Edit assessment → save with an invalid professional | 409 message shown | `Conflict: <detail>` | | |
+| F7 | Edit intervention → save with a conflict | Toast "Update Failed" with detail | `<statusText>: <detail>` | | |
+| F8 | New intervention → save with a validation error | Toast "Form Submission Failed" | `<statusText>: <detail>` | | |
+| F9 | New assessment → save with a validation error | Toast with detail | `<statusText>: <detail>` | | |
+| F10 | Import preview → save answers with an error | Dialog with the detail | Dialog shows detail | | |
+| F11 | Import preview → save polls with an error | Dialog with the detail | Dialog shows detail (no extra text when no detail) | | |
+| F12 | Evaluation process → import with a poll without answers (400) | Toast "Import failed" with detail | "Poll without answers" | | |
+| F13 | New student → add a student whose email exists | Toast with the detail | "A student with that email already exists." | | |
+| F14 | Students list → delete a student with related data | Toast with the detail | "Student has related data" | | |
+| F15 | Students import with an invalid row | Dialog lists the invalid fields | Field messages shown | | |
+| F16 | User manuals → open a manual that is missing on disk | Screen shows the manual error | Code read, message shown | | |
+
+**Pantallas de React (AC-11):** Profile (account information) → save with a server error. The React screens show their own translated texts; the raw server body must not appear anywhere.
+
+Approval: pending (the developer decides after running the rows above).
