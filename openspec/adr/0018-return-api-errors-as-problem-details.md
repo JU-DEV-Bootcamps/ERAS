@@ -4,8 +4,8 @@
 **Date:** 2026-12-09
 **Area:** backend, frontend
 **Change:** 722-return-errors-as-problem-details
-**Reviewed by: arun-limachi-jalasoft (2026-12-11)**
-**Signed by: arun-limachi-jalasoft (2026-12-11)**
+**Reviewed by:** arun-limachi-jalasoft (2026-12-11)
+**Signed by:** arun-limachi-jalasoft (2026-12-11)
 
 ## Context
 

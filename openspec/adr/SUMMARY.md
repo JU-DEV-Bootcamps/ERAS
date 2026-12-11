@@ -9,6 +9,9 @@ every status is in [README.md](README.md). `/sdd-adr` keeps this file in sync an
 ### [ADR-0004](0004-read-user-manuals-from-repository-files.md): Read user manuals from files managed in the repository
 Rule: keep manuals as files in `manuals/` at the root of the parent repository, declared in `manifest.json`; the backend only reads them (folder from `UserManuals:Path`) through its own read-only endpoints, never as attachments or static frontend files. Changes go through a reviewed PR and the pipeline validates the folder; the same approach applies to other read-only, developer-maintained reference files.
 
+### [ADR-0018](0018-return-api-errors-as-problem-details.md): Return every API error as Problem Details
+Rule: every API error (400–599) is an `application/problem+json` body (RFC 9457) with `title`, `status`, `detail` and `traceId`, plus `code` and `errors` when they apply; one global `IExceptionHandler` maps exceptions and an unknown one gives a generic 500 with no internals. Controllers throw an `Eras.Error` or return `Problem(...)`/`ValidationProblem(...)`, never a string or anonymous object; clients read `detail`.
+
 ## frontend
 
 ### [ADR-0010](0010-use-jspdf-autotable-for-vector-pdf-tables.md): Use jspdf-autotable to build vector PDF tables in the frontend
