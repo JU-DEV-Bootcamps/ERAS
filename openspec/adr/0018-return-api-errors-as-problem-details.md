@@ -1,11 +1,11 @@
 # ADR-0018: Return every API error as Problem Details
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-09
 **Area:** backend, frontend
 **Change:** 722-return-errors-as-problem-details
-**Reviewed by:**
-**Signed by:**
+**Reviewed by: arun-limachi-jalasoft (2026-12-11)**
+**Signed by: arun-limachi-jalasoft (2026-12-11)**
 
 ## Context
 
