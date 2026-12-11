@@ -77,39 +77,43 @@ How to run: the local stack (`docker compose up --build`, AGENTS.md §3.4). Angu
 
 | Ref | Scenario (steps) | Expected result | Result (✅/❌/n.a.) | Notes |
 |---|---|---|---|---|
-| AC-1 | As an Officer, create an evaluation named "Main" when one already exists (Evaluations) | Error message "Evaluation with Name Main already exists" | | |
-| AC-2 | Open the student list at `/students/999999` | "Student not found" | | |
-| AC-3 | Open a protected page in a private window (no login) | Redirected to login, no broken page | | |
-| AC-4 | As a Professional, open `/assessments` (admin-only list) | Access denied, the message is shown | | |
-| AC-5 | As an Admin, create a feature flag that already exists | Conflict message "Feature flag … already exists." | | |
-| AC-6 | Assessments of a student import with a required field missing (Import students CSV) | Dialog lists the invalid fields | | |
-| AC-7 | Trigger an unexpected error (for example stop the database) and read the response | Generic message, the trace id is in the log | | |
-| AC-8 | Download a manual that does not exist (Manuals page) | Message "This user manual does not exist." | | |
-| AC-9 | Each Angular screen below: force its error and read the message | Shows the message from `detail` | | |
-| AC-10 | Angular screens with a default text: force an error with no detail | The screen's default text | | |
-| AC-11 | React Profile page: save with a server error | The translated error text of the screen, no raw body | | |
-| AC-12 | Each endpoint with a 4xx/5xx answer (see design.md inventory) | Problem Details, no stack trace in any response | | |
+| AC-1 | As an Officer, create an evaluation named "Main" when one already exists (Evaluations) | Error message "Evaluation with Name Main already exists" | ✅ | Playwright, real backend: duplicate evaluation name → 400 with the friendly detail. |
+| AC-2 | Open the student list at `/students/999999` | "Student not found" | ✅ | Playwright, real backend: GET students/999999 → 404 Problem Details. |
+| AC-3 | Open a protected page in a private window (no login) | Redirected to login, no broken page | ✅ | Playwright: API without token → 401 Problem Details; Angular without session → Keycloak login, no broken page. |
+| AC-4 | As a Professional, open `/assessments` (admin-only list) | Access denied, the message is shown | ✅ | Playwright: professional on admin-only list → 403 with the message; Angular screen gets no data. |
+| AC-5 | As an Admin, create a feature flag that already exists | Conflict message "Feature flag … already exists." | ✅ | Playwright, real backend: duplicate feature flag → 409 with the detail. |
+| AC-6 | Assessments of a student import with a required field missing (Import students CSV) | Dialog lists the invalid fields | ✅ | Playwright: real backend 400 with errors per field; Angular F15 lists each invalid field (server answer mocked). |
+| AC-7 | Trigger an unexpected error (for example stop the database) and read the response | Generic message, the trace id is in the log | ✅ | Playwright, real backend with the database stopped: generic 500, no internals, same traceId in the backend log. |
+| AC-8 | Download a manual that does not exist (Manuals page) | Message "This user manual does not exist." | ✅ | Playwright: real backend 404 with code manuals_not_found; Angular F16 shows the message of the code (server answer mocked). |
+| AC-9 | Each Angular screen below: force its error and read the message | Shows the message from `detail` | ✅ | Playwright: the 15 Angular screens F2–F16 show the server detail (server answer and list data mocked: the local database is empty). |
+| AC-10 | Angular screens with a default text: force an error with no detail | The screen's default text | ✅ | Playwright: F3 with no detail shows the screen default text; the other screens are covered by their specs only. |
+| AC-11 | React Profile page: save with a server error | The translated error text of the screen, no raw body | ✅ | Playwright: React profile and professional info forms show the translated text, never the raw server body (server answer mocked). |
+| AC-12 | Each endpoint with a 4xx/5xx answer (see design.md inventory) | Problem Details, no stack trace in any response | ✅ | Playwright: 7 hand-built errors on the real backend; the 111 endpoints are covered by the 189 rows of EveryEndpointErrorTests. |
 
 **Angular screens for AC-9 and AC-10** (one row each, from design.md F1–F16):
 
 | Ref | Screen | How to trigger the error | Expected | Result | Notes |
 |---|---|---|---|---|---|
-| F2 | Settings → configuration card | Save a configuration whose name already exists | Conflict detail shown | | |
-| F3 | Settings → Cosmic Latte | Save a configuration with the same name | Conflict detail shown | | |
-| F4 | Creatable input (a new option in a form) | Create an option that already exists | Detail shown | | |
-| F5 | Assessment detail → delete a student | Remove a student while the assessment has interventions | Toast with "has not removed anything, <detail>" | | |
-| F6 | Edit assessment → save with an invalid professional | 409 message shown | `Conflict: <detail>` | | |
-| F7 | Edit intervention → save with a conflict | Toast "Update Failed" with detail | `<statusText>: <detail>` | | |
-| F8 | New intervention → save with a validation error | Toast "Form Submission Failed" | `<statusText>: <detail>` | | |
-| F9 | New assessment → save with a validation error | Toast with detail | `<statusText>: <detail>` | | |
-| F10 | Import preview → save answers with an error | Dialog with the detail | Dialog shows detail | | |
-| F11 | Import preview → save polls with an error | Dialog with the detail | Dialog shows detail (no extra text when no detail) | | |
-| F12 | Evaluation process → import with a poll without answers (400) | Toast "Import failed" with detail | "Poll without answers" | | |
-| F13 | New student → add a student whose email exists | Toast with the detail | "A student with that email already exists." | | |
-| F14 | Students list → delete a student with related data | Toast with the detail | "Student has related data" | | |
-| F15 | Students import with an invalid row | Dialog lists the invalid fields | Field messages shown | | |
-| F16 | User manuals → open a manual that is missing on disk | Screen shows the manual error | Code read, message shown | | |
+| F2 | Settings → configuration card | Save a configuration whose name already exists | Conflict detail shown | ✅ | Playwright, server answer mocked |
+| F3 | Settings → Cosmic Latte | Save a configuration with the same name | Conflict detail shown | ✅ | Playwright, server answer mocked |
+| F4 | Creatable input (a new option in a form) | Create an option that already exists | Detail shown | ✅ | Playwright, server answer mocked |
+| F5 | Assessment detail → delete a student | Remove a student while the assessment has interventions | Toast with "has not removed anything, <detail>" | ✅ | Playwright, server answer mocked |
+| F6 | Edit assessment → save with an invalid professional | 409 message shown | `Conflict: <detail>` | ✅ | Playwright, server answer mocked |
+| F7 | Edit intervention → save with a conflict | Toast "Update Failed" with detail | `<statusText>: <detail>` | ✅ | Playwright, server answer mocked |
+| F8 | New intervention → save with a validation error | Toast "Form Submission Failed" | `<statusText>: <detail>` | ✅ | Playwright, server answer mocked |
+| F9 | New assessment → save with a validation error | Toast with detail | `<statusText>: <detail>` | ✅ | Playwright, server answer mocked |
+| F10 | Import preview → save answers with an error | Dialog with the detail | Dialog shows detail | ✅ | Playwright, server answer mocked |
+| F11 | Import preview → save polls with an error | Dialog with the detail | Dialog shows detail (no extra text when no detail) | ✅ | Playwright, server answer mocked |
+| F12 | Evaluation process → import with a poll without answers (400) | Toast "Import failed" with detail | "Poll without answers" | ✅ | Playwright, server answer mocked |
+| F13 | New student → add a student whose email exists | Toast with the detail | "A student with that email already exists." | ✅ | Playwright, server answer mocked |
+| F14 | Students list → delete a student with related data | Toast with the detail | "Student has related data" | ✅ | Playwright, server answer mocked |
+| F15 | Students import with an invalid row | Dialog lists the invalid fields | Field messages shown | ✅ | Playwright, server answer mocked |
+| F16 | User manuals → open a manual that is missing on disk | Screen shows the manual error | Code read, message shown | ✅ | Playwright, server answer mocked |
 
 **Pantallas de React (AC-11):** Profile (account information) → save with a server error. The React screens show their own translated texts; the raw server body must not appear anywhere.
 
-Approval: pending (the developer decides after running the rows above).
+Run 2026-12-11: Playwright, 36/36 pass (15 API on the real backend, 19 Angular screens, 2 React forms), against images rebuilt from ERAS-BE `58fbc5ba` and ERAS-FE `f4df1bbb`. Screens used mocked server answers and list data because the local database is empty; a database-to-screen run with real data is planned after the code PRs open.
+
+Approved by Einar Rocha (2026-12-11).
+
+Verified 2026-12-11: no gaps, no drift, gates green (openspec validate; BE build -warnaserror, format, 2365 tests and 89.7% line coverage with coverlet.runsettings, run in the .NET 8 container; FE lint, 2703 specs, build; FE-React lint, test, typecheck, build).

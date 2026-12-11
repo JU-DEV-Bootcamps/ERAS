@@ -65,7 +65,7 @@ The "E" numbers refer to the Endpoint inventory of `design.md`; the "F" numbers 
 - [x] 4.1 BE gates pass in `ERAS-BE/`: `dotnet build Eras.sln -warnaserror`, `dotnet format Eras.sln --verify-no-changes`, `dotnet test Eras.sln`, coverage >= 25% (AGENTS.md §8.7)
 - [x] 4.2 FE gates pass in `ERAS-FE/`: `npm run lint`, `npm test -- --watch=false --browsers=ChromeHeadless --code-coverage` (>= 15%), `npm run build`
 - [x] 4.3 FE-React gates pass in `ERAS-FE-React/`: `npm run lint`, `npm run typecheck`, `npm run test:ci` (>= 15%), `npm run build`
-- [ ] 4.4 The AC traceability check (AGENTS.md §8.6) shows exactly 1 test per AC per affected side. `openspec validate 722-return-errors-as-problem-details --strict` passes, and `bash .claude/skills/sdd-adr/scripts/check-adr.sh --change 722-return-errors-as-problem-details` shows ADR-0018 Accepted.
+- [x] 4.4 The AC traceability check (AGENTS.md §8.6) shows exactly 1 test per AC per affected side. `openspec validate 722-return-errors-as-problem-details --strict` passes, and `bash .claude/skills/sdd-adr/scripts/check-adr.sh --change 722-return-errors-as-problem-details` shows ADR-0018 Accepted.
 
 ## Traceability
 
