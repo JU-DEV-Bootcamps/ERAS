@@ -90,7 +90,7 @@ How to run: the local stack (`docker compose up --build`, AGENTS.md §3.4). Angu
 | AC-11 | React Profile page: save with a server error | The translated error text of the screen, no raw body | ✅ | Playwright: React profile and professional info forms show the translated text, never the raw server body (server answer mocked). |
 | AC-12 | Each endpoint with a 4xx/5xx answer (see design.md inventory) | Problem Details, no stack trace in any response | ✅ | Playwright: 7 hand-built errors on the real backend; the 111 endpoints are covered by the 189 rows of EveryEndpointErrorTests. |
 
-**Angular screens for AC-9 and AC-10** (one row each, from design.md F1–F16):
+**Angular screens for AC-9 and AC-10** (one row each, from design.md F1–F17):
 
 | Ref | Screen | How to trigger the error | Expected | Result | Notes |
 |---|---|---|---|---|---|
@@ -109,11 +109,14 @@ How to run: the local stack (`docker compose up --build`, AGENTS.md §3.4). Angu
 | F14 | Students list → delete a student with related data | Toast with the detail | "Student has related data" | ✅ | Playwright, server answer mocked |
 | F15 | Students import with an invalid row | Dialog lists the invalid fields | Field messages shown | ✅ | Playwright, server answer mocked |
 | F16 | User manuals → open a manual that is missing on disk | Screen shows the manual error | Code read, message shown | ✅ | Playwright, server answer mocked |
+| F17 | Evaluation Processes → Add new → a name that already exists | Shows "Evaluation with Name … already exists" | Detail shown | ✅ | Playwright on real data after the fix (first run showed "Unknown error"; fixed in task 2.19) |
 
 **Pantallas de React (AC-11):** Profile (account information) → save with a server error. The React screens show their own translated texts; the raw server body must not appear anywhere.
 
 Run 2026-12-11: Playwright, 36/36 pass (15 API on the real backend, 19 Angular screens, 2 React forms), against images rebuilt from ERAS-BE `58fbc5ba` and ERAS-FE `f4df1bbb`. Screens used mocked server answers and list data because the local database is empty; a database-to-screen run with real data is planned after the code PRs open.
 
 Approved by Einar Rocha (2026-12-11).
+
+End-to-end run on real data (2026-12-11, after the code PRs opened): F2, F15 and AC-4 (403 Problem Details) pass; AC-1 on screen found F17 ("Unknown error"), fixed in task 2.19. F13 and F14 could not run (the local database has no cohort and none can be created); AC-7 on screen is blocked by the legacy configuration handlers (follow-up).
 
 Verified 2026-12-11: no gaps, no drift, gates green (openspec validate; BE build -warnaserror, format, 2365 tests and 89.7% line coverage with coverlet.runsettings, run in the .NET 8 container; FE lint, 2703 specs, build; FE-React lint, test, typecheck, build).

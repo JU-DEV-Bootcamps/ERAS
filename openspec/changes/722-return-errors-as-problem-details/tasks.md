@@ -53,6 +53,7 @@ The "E" numbers refer to the Endpoint inventory of `design.md`; the "F" numbers 
 - [x] 2.16 F15 `students-list.component.ts:702`: add untagged specs with a `ValidationProblemDetails` body (`errors`), verifying that the dialog still lists the invalid fields, and with a business 400 that has only `detail`, verifying that the dialog shows the detail; read `errors ?? {}` and fall back to the helper's `detail`.
 - [x] 2.17 F16 `user-manuals.service.ts:36`: add an untagged spec with a Problem Details body that carries `code` "manuals_not_found", as JSON and as a Blob, and verify that the error code is read, with no code change.
 - [x] 2.18 Search `ERAS-FE/src/app` again for `.error.message`, `.error?.message`, `.error.title`, `.error?.title` and string-body checks. Verify that F1–F16 are the only readers and that none reads an old field.
+- [x] 2.19 F17 `evaluation-process-form.component.ts:286,315`: change the untagged create and update error specs to Problem Details bodies, add one with no `detail` (default text), see them fail, then use `getHttpErrorMessage`, and verify that the specs pass. Found by the end-to-end run after the code PRs opened.
 
 ## 3. Frontend v3 (FE-React)
 

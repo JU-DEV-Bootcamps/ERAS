@@ -199,6 +199,7 @@ It stops reading `message` and `validationErrors`, and never keeps the body (ADR
 | F14 | `src/app/modules/students/students-list/students-list.component.ts:439` | string body | helper | AC-9 |
 | F15 | `src/app/modules/students/students-list/students-list.component.ts:702` | `error.error.errors` (throws when a 400 has no `errors`) | `errors ?? {}`; with no field errors, the helper's `detail` (the business 400s of E89) | AC-6, AC-9 |
 | F16 | `src/app/core/services/api/user-manuals.service.ts:36` | `code` from the body or blob | verify only (`code` kept) | AC-8 |
+| F17 | `src/app/modules/lists/components/evaluacion-process/evaluation-process-form/evaluation-process-form.component.ts:286,315` | raw body to `NotifyService.error` ("Unknown error" for an object body) | helper, fallbacks "Error creating the evaluation process" / "Error updating the evaluation process" (found by the end-to-end run, 2026-12-11) | AC-9, AC-10 |
 
 ### Frontend v3 (`ERAS-FE-React/`)
 
@@ -392,7 +393,7 @@ Coverage gates: BE ≥ 25%, FE ≥ 15%, FE-React ≥ 15% (AGENTS.md §8.7).
 
 ## Risks / Trade-offs
 
-- [An Angular screen still reads an old field and shows its default text] → one task and one spec per place (F1–F16), plus the manual check of every screen in `/sdd-validate-impl`.
+- [An Angular screen still reads an old field and shows its default text] → one task and one spec per place (F1–F17), plus the manual check of every screen in `/sdd-validate-impl`.
 - [Removing a catch-all changes a status. For example, an endpoint that answered 404 for any failure now answers 500 for an unexpected one] → intended (clarification 2026-12-09). Every removed catch-all has an AC-12 row with its new status, and the special cases (D5, D6) keep the expected 400 and 401.
 - [`KeyNotFoundException` thrown inside an action was a 500 and becomes a 404 (D2)] → it matches the meaning of the exception and the old middleware's mapping. The AC-12 rows show it.
 - [An `ArgumentException` thrown on purpose for bad input in a handler or repository (for example `ImportJobService` date checks) is a 500, not a 400 (D2)] → the same as before inside an action. E97 checks its ids in the controller first (D5), and the CosmicLatte endpoints keep their own `catch (ArgumentException)` 400. Turning the other throws into explicit 400s is a follow-up.
@@ -412,3 +413,5 @@ Coverage gates: BE ≥ 25%, FE ≥ 15%, FE-React ≥ 15% (AGENTS.md §8.7).
 - `CosmicLatteController` lines 58 and 192 and the findings of spike ERAS#714 (ERAS#715).
 - The narrow catches of `InvalidOperationException` and `OperationCanceledException` return the exception message as `detail` (A2 keeps the text). Whether those messages are always safe for users belongs to ERAS#713.
 - The `ArgumentException`s thrown on purpose for bad input (`ImportJobService`, `EvaluationDateRangeValidator`, `StudentRepository`, `HeatMapRepository`) answer the generic 500 (D2). Turning them into `BussinessException(..., 400)` is a behavior change of its own.
+- The configuration handlers (`CreateConfigurationCommandHandler`, `DeleteConfigurationCommandHandler` and the update) catch every exception and return `"Error"` with `Success = false`, which the controller turns into a 400. With the database down the screen shows "Error" instead of the generic 500 message of AC-7 (found by the end-to-end run, 2026-12-11).
+- A Professional can open Assessments in Angular, but `GET api/v1/students/light` answers 403 and the page stays empty with no message: the route rules and the endpoint policy disagree (found by the end-to-end run, 2026-12-11).
