@@ -34,7 +34,7 @@ The test host `test/Eras.Api.Tests/Errors/ErrorPipelineHost.cs` (from 722) runs 
 ## Decisions
 
 ### D1. The Cosmic Latte read error answers a fixed Problem Details 400 in the controller
-**Choice:** In `GET polls` and `GET polls/names`, the `catch (InvalidCastException)` stays, and returns `Problem(detail: "Error deserializing response from Cosmic Latte API", statusCode: 400)` instead of the anonymous object with `detailed`. The text and status stay (A2).
+**Choice:** In `GET polls` and `GET polls/names`, the `catch (InvalidCastException)` stays, and returns `Problem(detail: "Error deserializing response from Cosmic Latte API", statusCode: 400)` instead of the anonymous object with `detailed`. The text and status stay (A2). `GET polls` also catches `JsonException` with the same answer: `CosmicLatteAPIService.GetEvaluationsPageAsync` (L314) throws `InvalidCastException` only for a `null` body, and malformed JSON throws `JsonException`.
 **Alternative:** Throw a `BussinessException` from `CosmicLatteAPIService` (L315, 492, 661, 677, 824) and drop the catch → five throw sites in a shared client, some reached by the import flow, which would change what imports store; much wider than the two endpoints of the spec.
 **ADR:** ADR-0018
 
