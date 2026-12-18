@@ -42,7 +42,7 @@ The test host `test/Eras.Api.Tests/Errors/ErrorPipelineHost.cs` (from 722) runs 
 **Choice:** Each exception thrown on purpose with a user message becomes `BussinessException(<same text>, <same status>)`, and the controller catch that turned it into a `Problem(detail: ex.Message)` is removed. The global handler answers it with the same status and text; any other exception of that type is now a generic 500.
 - `UploadInterventionAttachmentsCommandHandler` L42, 52, 56, 79: 409; remove `catch (InvalidOperationException)` in `AssessmentsController.UploadInterventionAttachmentsAsync` (AC-9).
 - `CreateFeatureFlagCommandHandler` L30: 409; remove `catch (InvalidOperationException)` in `FeatureFlagController` (AC-10).
-- `ImportJobService` L41, 47, 52, 97 and `CosmicLatteAPIService` L95: 400; remove the three `catch (ArgumentException)` in `CosmicLatteController` (AC-11). The `GET polls` special case (name of 100 characters + "Evaluation not found") goes with its catch: `GetAllPollsPreview` throws no `ArgumentException`, so it is dead code; the length check before the `try` stays.
+- `ImportJobService` L41, 47, 52, 97 and `CosmicLatteAPIService` L95: 400; remove the three `catch (ArgumentException)` in `CosmicLatteController` (AC-11). In `CosmicLatteAPIService.SavePreviewPolls`, the `catch (ArgumentException) { throw; }` (L106-109) becomes `catch (BussinessException) { throw; }`; otherwise the `catch (Exception)` below it (L110-113) wraps the new 400 in `new Exception("Error saving data: …")` and the poll name check answers 500. The `GET polls` special case (name of 100 characters + "Evaluation not found") goes with its catch: `GetAllPollsPreview` throws no `ArgumentException`, so it is dead code; the length check before the `try` stays.
 
 **Alternative:** Keep the catches with an exception filter that tells framework exceptions apart (`when (ex is not ArgumentNullException …)`) → a deny list that misses the next framework type; the golden path (AGENTS.md §6.1, §6.2) is to throw `Eras.Error` and keep controllers free of `try/catch`.
 **ADR:** ADR-0018
@@ -85,7 +85,7 @@ The test host `test/Eras.Api.Tests/Errors/ErrorPipelineHost.cs` (from 722) runs 
 | Application | `InvalidOperationException` → `BussinessException(…, 409)` (D2) | `src/Eras.Application/Features/RemissionManagement/Handlers/UploadInterventionAttachmentsCommandHandler.cs`, `src/Eras.Application/Features/FeatureFlags/Handlers/CommandHandlers/CreateFeatureFlagCommandHandler.cs` | AC-9, AC-10 |
 | Application | Validation failure → `BussinessException(plain messages, 409)` (D3) | `.../RemissionManagement/Handlers/UpdateRemissionCommandHandler.cs`, `UpsertInterventionsCommandHandler.cs`, `ReplaceInterventionCommandHandler.cs`, `UpdateInterventionCommandHandler.cs` | AC-12 |
 | Infrastructure | Job failure stores `ImportErrorMessages.JobFailed` (D5) | `src/Eras.Infrastructure/BackgroundProcessing/ImportQueueBackgroundService.cs` | AC-6 |
-| Infrastructure | `ArgumentException` → `BussinessException(…, 400)` (D2); `throw;` (D6) | `src/Eras.Infrastructure/External/CosmicLatteClient/CosmicLatteAPIService.cs` (L95), `src/Eras.Infrastructure/Persistence/PostgreSQL/Repositories/PollVariableRepository.cs` (L203) | AC-11 |
+| Infrastructure | `ArgumentException` → `BussinessException(…, 400)` (D2); `throw;` (D6) | `src/Eras.Infrastructure/External/CosmicLatteClient/CosmicLatteAPIService.cs` (L95, and the rethrow catch at L106 of `SavePreviewPolls`), `src/Eras.Infrastructure/Persistence/PostgreSQL/Repositories/PollVariableRepository.cs` (L203) | AC-11 |
 | Api | `InvalidCastException` → fixed `Problem(...)` 400 (D1); `catch (ArgumentException)` ×3 removed (D2) | `src/Eras.Api/Controllers/CosmicLatteController.cs` | AC-1, AC-2, AC-11 |
 | Api | `catch (InvalidOperationException)` removed (D2) | `src/Eras.Api/Controllers/AssessmentManagement/AssessmentsController.cs` (upload attachments), `src/Eras.Api/Controllers/FeatureFlagController.cs` (create) | AC-9, AC-10 |
 
@@ -110,22 +110,22 @@ No schema change. Import messages stored before this change stay as they are (pr
 
 ## Test strategy
 
-Api tests run the real pipeline through `ErrorPipelineHost` (722) with the controller dependencies mocked. Handler and service tests prove what is decided there: the handler lets an unexpected exception reach the global handler, whose generic 500 and `traceId` log are already proven by `722-return-errors-as-problem-details/AC-7` (`ProblemDetailsPipelineTests`).
+Api tests run the real pipeline through `ErrorPipelineHost` (722) with the controller dependencies mocked. An AC whose THEN is an HTTP answer (status, `application/problem+json`, `traceId`, text kept out of the body) is proven by an Api test, also when the decision is in a handler: for AC-3, AC-4, AC-5 and AC-12 the strict `IMediator` double forwards `Send` to the **real** handler, built with mocked repositories (and the real validator for AC-12), so one test covers handler, controller and error pipeline. AC-6, AC-7 and AC-8 state what the import stores; `GET cosmic-latte/imports/{id}` and `/items` return the stored text unchanged (`ImportJobService.GetStatusAsync` / `GetItemsAsync`, no change here), so the background service and orchestrator tests prove them.
 
 | AC | Side | Layer / project | Planned test (file › name) |
 |---|---|---|---|
 | AC-1 | BE | Api: `test/Eras.Api.Tests/Errors/` | `InternalDetailsTests.cs` (new) › `GetCosmicLattePolls_UnreadableResponse_Returns400WithoutStackTraceAsync` |
 | AC-2 | BE | Api: `test/Eras.Api.Tests/Errors/` | `InternalDetailsTests.cs` › `GetCosmicLattePollNames_UnreadableResponse_Returns400WithoutStackTraceAsync` |
-| AC-3 | BE | Application: `test/Eras.Application.Tests/Features/Consolidator/Queries/` | `ReportHandlersUnexpectedErrorTests.cs` (new) › `Handle_RepositoryFails_LetsTheExceptionReachTheGlobalHandlerAsync` (one `[Theory]` over the four handlers) |
-| AC-4 | BE | Application | `GetPollAvgQueryHandlerTest.cs` › `Handle_MissingEvaluation_ReturnsCleanNotFoundMessageAsync` |
-| AC-5 | BE | Application | `GetCountSummaryQueryHandlerTest.cs` › `Handle_RepositoryFails_LetsTheExceptionReachTheGlobalHandlerAsync` |
+| AC-3 | BE | Api: `test/Eras.Api.Tests/Errors/` | `InternalDetailsTests.cs` › `GetReport_RepositoryFails_Returns500GenericAsync` (one `[Theory]` over the four report endpoints, real handlers behind the mediator) |
+| AC-4 | BE | Api | `InternalDetailsTests.cs` › `GetPollAvg_MissingEvaluation_Returns400WithCleanDetailAsync` (real `GetPollAvgQueryHandler`) |
+| AC-5 | BE | Api | `InternalDetailsTests.cs` › `GetCountSummary_RepositoryFails_Returns500GenericAsync` (real `GetCountSummaryQueryHandler`) |
 | AC-6 | BE | Infrastructure: `test/Eras.Infrastructure.Tests/Persistence/BackgroundProcessing/` | `ImportQueueBackgroundServiceTests.cs` › `ProcessJob_UnhandledError_StoresFixedMessageAndLogsExceptionAsync` |
 | AC-7 | BE | Application: `test/Eras.Application.Tests/Services/` | `PollOrchestratorServiceV2Tests.cs` (new) › `ProcessStudentAsync_SaveFails_ReturnsFixedStudentMessageAsync` |
 | AC-8 | BE | Application | `PollOrchestratorServiceV2Tests.cs` › `ProcessStudentAsync_BusinessError_ReturnsItsFriendlyMessageAsync` |
 | AC-9 | BE | Api | `InternalDetailsTests.cs` › `UploadAttachment_UnexpectedInvalidOperation_Returns500GenericAsync` |
 | AC-10 | BE | Api | `InternalDetailsTests.cs` › `CreateFeatureFlag_UnexpectedInvalidOperation_Returns500GenericAsync` |
 | AC-11 | BE | Api | `InternalDetailsTests.cs` › `StartExtraction_FrameworkArgumentError_Returns500GenericAsync` |
-| AC-12 | BE | Application: `test/Eras.Application.Tests/Features/Assessments/Commands/` | `UpdateRemissionCommandHandlerTests.cs` › `Handle_InvalidStatus_Throws409WithPlainValidationMessagesAsync` |
+| AC-12 | BE | Api | `InternalDetailsTests.cs` › `UpdateAssessment_InvalidStatus_Returns409WithPlainValidationMessagesAsync` (real `UpdateRemissionCommandHandler` and validator) |
 
 Existing tests that encode the old behavior are updated in the task that changes it, without AC tags except where noted: `ProblemDetailsPipelineTests` (`722…/AC-5`: the mock throws `BussinessException("Feature flag dark-mode already exists.", 409)`, same AC and assertion), the matching rows of `EveryEndpointErrorTests` (L234, L297-310, L355), `CosmicLatteControllerTest` (L97-137, L224-243, L393), `AssessmentsControllerTests` (L349), `FeatureFlagControllerTests` (L152), `GetRiskCountQueryHandlerTest` (L134), and the handler tests of the report, attachment, feature flag, import and remission handlers that assert the old exception type or message.
 

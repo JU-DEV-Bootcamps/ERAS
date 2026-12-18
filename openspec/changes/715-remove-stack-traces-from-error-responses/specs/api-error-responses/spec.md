@@ -49,23 +49,23 @@ The system SHALL store and return, for a failed import job and for each failed s
 #### Scenario: AC-6 A failed import job shows a fixed message
 **Side:** BE
 - **GIVEN** an import job whose processing fails with the message "No such host is known. (cosmic.example:443)"
-- **WHEN** a signed-in "ERAS Administrator" requests the status of that import job
-- **THEN** the API responds 200 and the job's error message is "The import failed. Please try again or contact your administrator."
-- **AND** the response does not contain "cosmic.example" or an exception type name
+- **WHEN** the import job is processed
+- **THEN** the job is stored as failed with the error message "The import failed. Please try again or contact your administrator."
+- **AND** the stored error message does not contain "cosmic.example" or an exception type name
 - **AND** the server log has an entry with the full exception
 
 #### Scenario: AC-7 A failed student of an import shows a fixed message
 **Side:** BE
 - **GIVEN** an import job in which saving one student's answers fails with the message "23505: duplicate key value violates unique constraint"
-- **WHEN** a signed-in "ERAS Administrator" requests the items of that import job
-- **THEN** that student's item has the error message "Could not save this student's answers."
-- **AND** the response does not contain "23505" or an exception type name
+- **WHEN** that student of the import job is processed
+- **THEN** that student's result has the error message "Could not save this student's answers."
+- **AND** the error message does not contain "23505" or an exception type name
 
 #### Scenario: AC-8 A business error of an import keeps its friendly message
 **Side:** BE
 - **GIVEN** an import job in which one student fails with a known business error whose friendly message is "Student not found"
-- **WHEN** a signed-in "ERAS Administrator" requests the items of that import job
-- **THEN** that student's item has the error message "Student not found"
+- **WHEN** that student of the import job is processed
+- **THEN** that student's result has the error message "Student not found"
 - **AND** it does not contain "Exception of type"
 
 ### Requirement: Endpoint-built errors pass on business messages only
