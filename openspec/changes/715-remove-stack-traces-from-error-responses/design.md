@@ -66,6 +66,7 @@ The test host `test/Eras.Api.Tests/Errors/ErrorPipelineHost.cs` (from 722) runs 
 - `ImportQueueBackgroundService` L68 stores `JobFailed` (the exception is already logged at L67) (AC-6).
 - `PollOrchestratorServiceV2.SetupImportStructureAsync` L177 returns `JobFailed`, or the `FriendlyMessage` of an `IErasException` (AC-6).
 - `PollOrchestratorServiceV2.ProcessStudentAsync` L244 returns `StudentFailed`, or the `FriendlyMessage` of an `IErasException` (AC-7, AC-8). Both already log the exception.
+- The `InvalidOperationException`s that `PollOrchestratorServiceV2` throws on purpose with a user message (L155 in setup, L197, L213, L221 in the student import) become `BussinessException(<same text>)`, so the two catches above pass their text on as a `FriendlyMessage` instead of the fixed message.
 **Alternative:** Map the text in `ImportJobService` when it is read → the raw text would still be stored in the database and could leak through any new reader.
 
 ### D6. Exceptions keep their own text and origin
