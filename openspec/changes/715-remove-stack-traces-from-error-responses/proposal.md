@@ -14,12 +14,13 @@ The backend still sends internal details to clients: two Cosmic Latte errors ret
 - The report count summary answers an unexpected failure with the generic 500 error instead of 200 with `success: false` and the exception text.
 - A failed import job, and each failed student of an import, store and return a fixed message the user can read, never the exception text. The full exception goes to the server log.
 - Endpoints that answer some known errors with their message (assessment updates and attachments, feature flags, Cosmic Latte imports) only pass on the message of a known business error. Any other exception becomes the generic 500.
+- Assessment and intervention updates no longer answer a cancelled or timed-out operation with 409 and its exception text: their known conflicts keep 409 and their message, and any other cancellation becomes the generic 500.
 - Validation errors on assessment and intervention updates read as plain messages, without a severity label or a stray `$`.
 
 **Out of scope:**
 - Import error messages already stored before this change: they are not rewritten.
 - The `error_description` of the `WWW-Authenticate` header on a 401 (token expiry text): standard and low risk (ERAS#714 §5). Follow-up.
-- A cancelled request answered as 409 by the assessment endpoints, model validation through FluentValidation as 500, and the `ArgumentException`s thrown on purpose that answer 500 (follow-ups of ERAS#722).
+- Model validation through FluentValidation as 500, and the `ArgumentException`s thrown on purpose that answer 500 (follow-ups of ERAS#722).
 - Server logs that contain usernames or full exceptions (ERAS#714 §5): logs are not client responses.
 - Swagger and `ASPNETCORE_ENVIRONMENT` per environment: deployment configuration, not code (ERAS#714 §8 item 6).
 
@@ -54,3 +55,8 @@ The backend still sends internal details to clients: two Cosmic Latte errors ret
 - Q: Does Development show detailed errors? → A: No, in no environment, as decided in ERAS#722; developers read the details in the log through the `traceId`. (was A1)
 - Direct fix from the code at ERAS-BE 0ba36722: AC-4 named "a poll with no answers", but that case succeeds; the report "not found" today is a missing evaluation and answers 400, not 404. (AC-4: changed)
 - Status after this session: Clarified
+
+### Session 2026-12-18
+
+- Review of PR ERAS#731: the requirement "Endpoint-built errors pass on business messages only" was false for the three `catch (OperationCanceledException)` of `AssessmentsController`, which answer any cancellation, a timeout included, with 409 and its text. → They move into this change: the conflicts thrown on purpose become a 409 `BussinessException`, the catches go, and any other cancellation is the generic 500. (AC-13: added; out-of-scope item removed)
+- Status after this session: Clarified; the spec and the plan changed after approval, so both need a human approval again.

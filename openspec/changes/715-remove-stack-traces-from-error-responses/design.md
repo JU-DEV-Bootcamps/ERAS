@@ -16,6 +16,7 @@ ERAS#722 (ADR-0018) made the global `ErasExceptionHandler` (`ERAS-BE/src/Eras.Ap
 | `FeatureFlagController.cs` L66-68 ← `CreateFeatureFlagCommandHandler.cs` L30 | the same pattern, 409 | AC-10 |
 | `CosmicLatteController.cs` L47-53 (`GET polls`), L84-87 (`POST polls/{EvaluationId}`), L101-104 (`POST imports/extract`) ← `ImportJobService.cs` L41, 47, 52, 97, `EvaluationDateRangeValidator.cs` L12 (called at `ImportJobService.cs` L54), `CosmicLatteAPIService.cs` L95 | `catch (ArgumentException)` → 400 with `ex.Message`, so any framework `ArgumentException` leaks too | AC-11 |
 | `RemissionManagement/Handlers/UpdateRemissionCommandHandler.cs` L131-134, `UpsertInterventionsCommandHandler.cs` L68-70, `ReplaceInterventionCommandHandler.cs` L205-207, `UpdateInterventionCommandHandler.cs` L180-182 | `catch (ValidationException)` → `OperationCanceledException($"Error updating assessment: Some status cannot be updated. ${ex.Message}")` → 409 with the FluentValidation text ("Validation failed: -- Status: … Severity: Error") and a literal `$` | AC-12 |
+| `AssessmentsController.cs` L117-120 (`PUT {id}`), L254-257 (`PUT {id}/interventions`), L391-394 (`PUT {assessmentId}/interventions/{interventionId}`) ← `UpdateRemissionCommandHandler.cs` L92, L161 | `catch (OperationCanceledException)` → 409 with `ex.Message`, so a timeout or aborted request (`TaskCanceledException`, "A task was canceled.") leaks too | AC-13 |
 
 Two more spike findings carry no AC but feed the leaks above: `Eras.Error/ErasException.cs` never passes `FriendlyMessage` to `base(...)`, so `ex.Message` of a `NotFoundException` is "Exception of type 'Eras.Error.Bussiness.NotFoundException' was thrown."; and `PollVariableRepository.cs` L203 does `throw new Exception(ex.Message)`, which drops the original exception.
 
@@ -24,7 +25,7 @@ The test host `test/Eras.Api.Tests/Errors/ErrorPipelineHost.cs` (from 722) runs 
 ## Goals / Non-Goals
 
 **Goals:**
-- No response body or stored import message built from an exception's text: AC-1..AC-12.
+- No response body or stored import message built from an exception's text: AC-1..AC-13.
 - Known errors keep their status and their text, now thrown as `Eras.Error` exceptions (ADR-0018) instead of caught by type in a controller.
 
 **Non-Goals:**
@@ -48,7 +49,7 @@ The test host `test/Eras.Api.Tests/Errors/ErrorPipelineHost.cs` (from 722) runs 
 **ADR:** ADR-0018
 
 ### D3. Assessment validation failures throw a 409 `BussinessException` with plain messages
-**Choice:** In the four `catch (ValidationException)` blocks, throw `BussinessException(string.Join(" ", ex.Errors.Select(Error => Error.ErrorMessage)), 409)`. The global handler answers 409 with that detail: no "Validation failed", no property path, no "Severity", no `$`, no "Error updating assessment" prefix. The other `OperationCanceledException`s these handlers throw on purpose and the controller catches stay as they are.
+**Choice:** In the four `catch (ValidationException)` blocks, throw `BussinessException(string.Join(" ", ex.Errors.Select(Error => Error.ErrorMessage)), 409)`. The global handler answers 409 with that detail: no "Validation failed", no property path, no "Severity", no `$`, no "Error updating assessment" prefix. The other `OperationCanceledException`s these handlers throw on purpose and the controller catches are handled by D7.
 **Alternative:** Keep `OperationCanceledException` with a cleaned text → keeps a pattern the follow-ups of 722 want gone (a cancelled request becomes a 409) and is not the golden path.
 
 ### D4. Report handlers stop catching every exception
@@ -73,6 +74,11 @@ The test host `test/Eras.Api.Tests/Errors/ErrorPipelineHost.cs` (from 722) runs 
 **Choice:** `ErasException` passes `FriendlyMessage` to `base(...)` (and the inner exception to `base(message, inner)`), so `ex.Message` of an ERAS exception is its friendly text, never "Exception of type …". `PollVariableRepository` L203 becomes `throw;`. No AC: they remove the source of the type-name text that AC-4 and AC-8 forbid, and an untagged test covers `ErasException`.
 **Alternative:** Leave them → the next `ex.Message` written anywhere brings the type name back.
 
+### D7. Assessment conflicts are thrown as a 409 `BussinessException`, and the `OperationCanceledException` catches go
+**Choice:** The two `OperationCanceledException`s `UpdateRemissionCommandHandler` throws on purpose (L92 "Some students cannot be removed…", L161 "{displayName} cannot be removed…") become `BussinessException(<same text>, 409)`; with D3, no handler throws `OperationCanceledException` on purpose any more. The three `catch (OperationCanceledException)` of `AssessmentsController` (`Update`, `UpsertInterventions`, `UpdateInterventionAsync`) are removed. The known conflicts keep 409 and their text through the global handler (A5); any other cancellation, such as a database or HTTP timeout (`TaskCanceledException`) or an aborted request, reaches the global handler as the generic 500, logged with the `traceId` (AC-13).
+**Alternative:** Keep the catches with a filter `when (!cancellationToken.IsCancellationRequested)` → a timeout is not a cancelled request token, so its text still leaks; and it keeps `try/catch` in the controller against AGENTS.md §6.2.
+**ADR:** ADR-0018
+
 ## Changes by layer
 
 ### Backend (`ERAS-BE/`)
@@ -85,10 +91,12 @@ The test host `test/Eras.Api.Tests/Errors/ErrorPipelineHost.cs` (from 722) runs 
 | Application | `ArgumentException` → `BussinessException(…, 400)` (D2) | `src/Eras.Application/Services/ImportJobService.cs`, `src/Eras.Application/Validation/EvaluationDateRangeValidator.cs` | AC-11 |
 | Application | `InvalidOperationException` → `BussinessException(…, 409)` (D2) | `src/Eras.Application/Features/RemissionManagement/Handlers/UploadInterventionAttachmentsCommandHandler.cs`, `src/Eras.Application/Features/FeatureFlags/Handlers/CommandHandlers/CreateFeatureFlagCommandHandler.cs` | AC-9, AC-10 |
 | Application | Validation failure → `BussinessException(plain messages, 409)` (D3) | `.../RemissionManagement/Handlers/UpdateRemissionCommandHandler.cs`, `UpsertInterventionsCommandHandler.cs`, `ReplaceInterventionCommandHandler.cs`, `UpdateInterventionCommandHandler.cs` | AC-12 |
+| Application | `OperationCanceledException` thrown on purpose → `BussinessException(…, 409)` (D7) | `.../RemissionManagement/Handlers/UpdateRemissionCommandHandler.cs` (L92, L161) | AC-13 |
 | Infrastructure | Job failure stores `ImportErrorMessages.JobFailed` (D5) | `src/Eras.Infrastructure/BackgroundProcessing/ImportQueueBackgroundService.cs` | AC-6 |
 | Infrastructure | `ArgumentException` → `BussinessException(…, 400)` (D2); `throw;` (D6) | `src/Eras.Infrastructure/External/CosmicLatteClient/CosmicLatteAPIService.cs` (L95, and the rethrow catch at L106 of `SavePreviewPolls`), `src/Eras.Infrastructure/Persistence/PostgreSQL/Repositories/PollVariableRepository.cs` (L203) | AC-11 |
 | Api | `InvalidCastException` → fixed `Problem(...)` 400 (D1); `catch (ArgumentException)` ×3 removed (D2) | `src/Eras.Api/Controllers/CosmicLatteController.cs` | AC-1, AC-2, AC-11 |
 | Api | `catch (InvalidOperationException)` removed (D2) | `src/Eras.Api/Controllers/AssessmentManagement/AssessmentsController.cs` (upload attachments), `src/Eras.Api/Controllers/FeatureFlagController.cs` (create) | AC-9, AC-10 |
+| Api | `catch (OperationCanceledException)` ×3 removed (D7) | `src/Eras.Api/Controllers/AssessmentManagement/AssessmentsController.cs` (`Update`, `UpsertInterventions`, `UpdateInterventionAsync`) | AC-13 |
 
 ## API contract
 
@@ -102,6 +110,7 @@ No new endpoint, field or policy. Changes in what existing endpoints answer (all
 | `GET api/v1/cosmic-latte/imports/{id}`, `/items` | `errorMessage` = exception text | `errorMessage` = fixed text or business message |
 | Attachments upload, feature flag create, Cosmic Latte imports (framework exception) | 409 / 400 with exception text | 500 generic |
 | Assessment and intervention updates (validation failure) | 409 "Error updating assessment: … $Validation failed: …" | 409 plain validation messages |
+| `PUT api/v1/assessments/{id}`, `PUT …/{id}/interventions`, `PUT …/{assessmentId}/interventions/{interventionId}` (timeout or other cancellation) | 409 with the exception text | 500 generic; the known conflicts keep 409 and their text |
 
 ERAS-FE reads `detail` and the import `errorMessage` as text, and ERAS-FE-React shows its own texts (ADR-0014), so no client code changes (proposal Impact).
 
@@ -111,7 +120,7 @@ No schema change. Import messages stored before this change stay as they are (pr
 
 ## Test strategy
 
-Api tests run the real pipeline through `ErrorPipelineHost` (722) with the controller dependencies mocked. An AC whose THEN is an HTTP answer (status, `application/problem+json`, `traceId`, text kept out of the body) is proven by an Api test, also when the decision is in a handler: for AC-3, AC-4, AC-5 and AC-12 the strict `IMediator` double forwards `Send` to the **real** handler, built with mocked repositories (and the real validator for AC-12), so one test covers handler, controller and error pipeline. AC-6, AC-7 and AC-8 state what the import stores; `GET cosmic-latte/imports/{id}` and `/items` return the stored text unchanged (`ImportJobService.GetStatusAsync` / `GetItemsAsync`, no change here), so the background service and orchestrator tests prove them.
+Api tests run the real pipeline through `ErrorPipelineHost` (722) with the controller dependencies mocked. An AC whose THEN is an HTTP answer (status, `application/problem+json`, `traceId`, text kept out of the body) is proven by an Api test, also when the decision is in a handler: for AC-3, AC-4, AC-5, AC-12 and AC-13 the strict `IMediator` double forwards `Send` to the **real** handler, built with mocked repositories (and the real validator for AC-12), so one test covers handler, controller and error pipeline. AC-6, AC-7 and AC-8 state what the import stores; `GET cosmic-latte/imports/{id}` and `/items` return the stored text unchanged (`ImportJobService.GetStatusAsync` / `GetItemsAsync`, no change here), so the background service and orchestrator tests prove them.
 
 | AC | Side | Layer / project | Planned test (file › name) |
 |---|---|---|---|
@@ -127,8 +136,9 @@ Api tests run the real pipeline through `ErrorPipelineHost` (722) with the contr
 | AC-10 | BE | Api | `InternalDetailsTests.cs` › `CreateFeatureFlag_UnexpectedInvalidOperation_Returns500GenericAsync` |
 | AC-11 | BE | Api | `InternalDetailsTests.cs` › `StartExtraction_FrameworkArgumentError_Returns500GenericAsync` |
 | AC-12 | BE | Api | `InternalDetailsTests.cs` › `UpdateAssessment_InvalidStatus_Returns409WithPlainValidationMessagesAsync` (real `UpdateRemissionCommandHandler` and validator) |
+| AC-13 | BE | Api | `InternalDetailsTests.cs` › `UpdateAssessment_RepositoryTimesOut_Returns500GenericAsync` (real `UpdateRemissionCommandHandler`, whose repository throws `TaskCanceledException("A task was canceled.")`) |
 
-Existing tests that encode the old behavior are updated in the task that changes it, without AC tags except where noted: the four tests that assert the type-name text D6 removes (`GetPollCountQueryHandlerTest` L230, `GetFeatureFlagByNameQueryHandlerTest` L63, `GetHeatMapSummaryHandlerTest` L41, `UpdateFeatureFlagCommandHandlerTest` L97), `ProblemDetailsPipelineTests` (`722…/AC-5`: the mock throws `BussinessException("Feature flag dark-mode already exists.", 409)`, same AC and assertion), the matching rows of `EveryEndpointErrorTests` (L234, L297-310, L355), `CosmicLatteControllerTest` (L97-137, L224-243, L393), `AssessmentsControllerTests` (L349), `FeatureFlagControllerTests` (L152), `GetRiskCountQueryHandlerTest` (L134), and the handler tests of the report, attachment, feature flag, import and remission handlers that assert the old exception type or message.
+Existing tests that encode the old behavior are updated in the task that changes it, without AC tags except where noted: the four tests that assert the type-name text D6 removes (`GetPollCountQueryHandlerTest` L230, `GetFeatureFlagByNameQueryHandlerTest` L63, `GetHeatMapSummaryHandlerTest` L41, `UpdateFeatureFlagCommandHandlerTest` L97), `ProblemDetailsPipelineTests` (`722…/AC-5`: the mock throws `BussinessException("Feature flag dark-mode already exists.", 409)`, same AC and assertion), the matching rows of `EveryEndpointErrorTests` (L234, L297-310, L355), `CosmicLatteControllerTest` (L97-137, L224-243, L393), `AssessmentsControllerTests` (L217, L278, L349, L484), the `OperationCanceledException` rows of `EveryEndpointErrorTests` (L215, L228, L246: now a 409 `BussinessException`, plus a row that an `OperationCanceledException` answers the generic 500), the `UpdateRemissionCommandHandlerTests` that expect `OperationCanceledException` for the L92 and L161 conflicts, `FeatureFlagControllerTests` (L152), `GetRiskCountQueryHandlerTest` (L134), and the handler tests of the report, attachment, feature flag, import and remission handlers that assert the old exception type or message.
 
 Coverage gate: BE ≥ 25% (AGENTS.md §8.7).
 
@@ -137,12 +147,12 @@ Coverage gate: BE ≥ 25% (AGENTS.md §8.7).
 - [The report endpoints answer 500 instead of 400/404 on a database failure] → agreed in Clarifications (AC-3, AC-5); ERAS-FE shows `detail`, which becomes the generic message.
 - [A deny-by-type catch removed in D2 was also catching a business case I did not find] → every `throw new ArgumentException`/`InvalidOperationException` found to reach those endpoints, including the helpers they call such as `EvaluationDateRangeValidator`, is listed (Context table); task 1.23 greps the callees again before removing the catches; `EveryEndpointErrorTests` reruns every endpoint's error path.
 - [`ErasException` changing `base(...)` alters `ex.Message` everywhere] → today it is the useless default text; the global handler reads `FriendlyMessage`, so responses do not change; logs gain the friendly text.
+- [A client that aborts an assessment update is logged as a 500 instead of answered 409 (D7)] → the client is gone and never reads the answer; the log entry with the `traceId` is the only effect.
 - [Validation messages joined with a space read less well than a list] → the texts are the validators' own sentences; a list format is a UI concern for a later change.
 
 ## Follow-ups
 
 - `CosmicLatteController` `GET polls` and `GET polls/names` do not log the `InvalidCastException` they turn into a 400 (D1); add a logger to the controller or move the mapping to the service.
-- The `OperationCanceledException`s thrown on purpose by the remission handlers (L92, L161 of `UpdateRemissionCommandHandler`) and the controller catches that turn them into 409 (a cancelled request also becomes 409, follow-up of ERAS#722).
 - `HeatMapRepository.cs` L178-180 writes the full exception to the console with `Console.WriteLine`, outside the logger.
 - `AnswerService.cs` L41, `PollService.cs` L26 and `VariableService.cs` L25 wrap `e.Message` in a `NotImplementedException`; no longer stored after D5, but the pattern stays.
 - The JwtBearer `error_description` in `WWW-Authenticate` (proposal Out of scope).

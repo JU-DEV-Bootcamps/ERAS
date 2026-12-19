@@ -92,6 +92,13 @@ The system SHALL put in the detail of an error that an endpoint builds from a ca
 - **THEN** the API responds 500 with the detail "An internal error has occurred. Please contact your administrator." and a `traceId`
 - **AND** the body does not contain "Parameter 'source'"
 
+#### Scenario: AC-13 A timed-out assessment update returns the generic error
+**Side:** BE
+- **GIVEN** a signed-in "ERAS Student Services Officer", an existing assessment, and the data store times out with a cancellation whose message is "A task was canceled."
+- **WHEN** they update the assessment
+- **THEN** the API responds 500 with the content type `application/problem+json`, the detail "An internal error has occurred. Please contact your administrator." and a `traceId`
+- **AND** the body does not contain "A task was canceled"
+
 ### Requirement: Validation messages of assessment updates are plain text
 The system SHALL answer a validation failure of an assessment or intervention update with status 409 and a detail that lists only the validation messages, without a severity label, a property path or a `$` character.
 
