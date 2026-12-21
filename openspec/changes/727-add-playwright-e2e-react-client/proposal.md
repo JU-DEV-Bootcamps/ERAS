@@ -209,3 +209,18 @@ Taken with the developer on 2026-12-14 and 2026-12-15, for the reviewer to confi
 
 - Approved by: richardecos-dev, 2026-12-15 (strategy and tasks)
 - Note: one approval instead of the tech lead and QA named in the issue, because of the team's current capacity.
+
+## Validation log
+
+### 2026-12-18 – Round 1
+
+How to run: `ERAS-FE-React/e2e/README.md` (mocked mode needs nothing; full stack needs the local Keycloak, the E2E
+database container and the E2E backend on 5080).
+
+| Ref | Scenario (steps) | Expected result | Result (✅/❌/n.a.) | Notes |
+|---|---|---|---|---|
+| QA-1 | `npm run e2e` | The signed-in roles reach Home with the sections of their role; Guest sees Home with empty sections and no error | ✅ | 5 passed in Chromium and in Firefox; the Guest `test.fail` reports the known 403 retry delay |
+| QA-2 | `npm run e2e:fullstack` against the local stack | The stack checks pass and each seed role logs in through the real Keycloak and reaches Home | ✅ | Run by the developer on their machine; 10 passed (setup 5, Home 5) |
+
+- Approved by richardecos-dev, 2026-12-21: ran `npm run e2e` and `npm run e2e:fullstack` locally.
+- Verified 2026-12-21: no gaps, no drift, gates green (`openspec validate --strict`, `check-impl.sh --final`, `check-adr.sh --change`, `run-gates.sh` FE-React lint, test, typecheck and build on the merged `de3a3dd`).
