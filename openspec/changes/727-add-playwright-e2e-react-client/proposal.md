@@ -74,7 +74,9 @@ Keycloak realm.
   `e2e/.env.e2e`; only `e2e/.env.e2e.sample` is committed, with the variable names and no values. Locally,
   the values are the seed users of `Keycloak/realm-export.json`.
 - **Nothing sensitive leaves the machine:** `e2e/.auth/`, `playwright-report/`, `test-results/` and
-  `blob-report/` are git-ignored; traces are kept only on failure (`retain-on-failure`); no video; no test
+  `blob-report/` are git-ignored; traces are kept only on failure in the mocked mode (`retain-on-failure`) and never recorded in
+  full stack, where a trace would hold the real tokens and the Keycloak session (a failed full-stack test keeps
+  a screenshot); no video; no test
   prints a token, a cookie or a `/token` response.
 - **Mocked mode:** the fake token is unsigned and exists only under `e2e/`; the real backend rejects it.
 

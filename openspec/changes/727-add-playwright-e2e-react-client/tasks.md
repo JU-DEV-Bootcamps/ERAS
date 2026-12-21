@@ -49,6 +49,18 @@ up-to-date `develop`. The developer's local edit of `vite.config.ts` is never co
 - [x] 4.4 Run `git -C ERAS-FE-React status --short` and verify only the files of the proposal's Impact changed (plus the uncommitted `vite.config.ts` edit), then run `openspec validate 727-add-playwright-e2e-react-client --strict` in the parent repo and verify it passes
   - Done 2026-12-18 (4.1–4.4): no AC key in `e2e/` and no `*.test.ts*` there (the side's tests are `src`, `*.test.ts *.test.tsx`); after `npm run build`, no match for the test-code pattern in `dist/` and no `mockServiceWorker.js`; lint, `test:ci` (24 files, 155 tests, 98.51 % of lines), typecheck and build green, `npm audit --audit-level=high` passes with one low advisory in `minimatch` that `develop` already had (the change adds only `@msw/playwright`, `@playwright/test`, `playwright` and `playwright-core`); `git status` shows only `.gitignore`, `AGENTS.md`, `eslint.config.js`, `package.json`, `package-lock.json`, the 17 new files of `e2e/` (`.env.e2e` and `.auth/` ignored) and the developer's own `vite.config.ts` edit, which is not committed; `openspec validate --strict` passes.
 
+## Review fixes (2026-12-21)
+
+A `/code-review` of the committed work found four issues; all are fixed and verified:
+
+- **Full-stack traces could hold real tokens:** the `fullstack` project inherited `trace: 'retain-on-failure'`. It now has `trace: 'off'` and `screenshot: 'only-on-failure'` (proposal, "Nothing sensitive leaves the machine", and `e2e/README.md` updated). A forced failure kept only a screenshot and an `error-context.md`.
+- **The HTML report stored the password** (found while verifying the fix above; the 3.5 check had missed it): the report titles a `fill()` step `Fill "<value>"`. The setup now sets the password field through the page (`evaluate`), so the report shows only "Evaluate". After a full run and after a forced failure, a count-only search of `playwright-report/` (unpacked) and `test-results/` found 0 passwords, 0 JWTs and 0 Keycloak cookies, and the four logins still pass.
+- **`test.fail` hid other Guest regressions:** the Guest test now checks the URL and the Overview heading first and calls `test.fail()` only before the wait that the bug delays. With the heading broken on purpose it reports "1 failed" instead of an expected failure.
+- **A leftover `E2E_FIREFOX=1` turned Firefox on:** only the main process decides now (`TEST_WORKER_INDEX` is unset there) and it always writes `1` or `0`. With `E2E_FIREFOX=1` in the shell, `npm run e2e -- --list` lists Chromium only; `--project=firefox` still passes 5.
+- `AGENTS.md` §3.3 says `npm run typecheck` also covers `e2e/`.
+
+Lint, typecheck, `npm run e2e` (5 passed) and `npm run e2e:fullstack` (10 passed) green. The review's note on the `ERAS-BE` and `ERAS-FE` pointers needs no change: the parent commit carries only the change folder, and the ship PR bumps only `ERAS-FE-React`.
+
 ## Workflow follow-up
 
 - QA checks of the issue: run `npm run e2e` (signed-in user sees Home, Guest sees the expected screen) and `npm run e2e:fullstack` against the local stack (each seed role reaches Home).
