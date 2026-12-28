@@ -31,11 +31,10 @@ Work in `ERAS-FE-React/` on the branch `feature/706/usermanualsmodule`, created 
 - [x] 1.20 Create `error-message.ts` and show the message of each code on the list and on the download, with the three-language texts of the four codes and the generic one (AC-6) (AC-9) (AC-10) (AC-11) (AC-12) (AC-13) (AC-14), and verify the tests from 1.16, 1.17, 1.18 and 1.19 pass and the generic test of 1.12 still passes
 - [x] 1.21 Compare the page with v2 side by side (wide and narrow screen) and fix every visual difference in the theme tokens, and verify the developer confirms parity in the validation step
 
-- [x] 1.23 Fix the visual differences found in validation round 1 (F-1 to F-3 of the Validation log): menu entry padding and icon gap, and the width of the Home key figure cards, all as theme tokens, and verify `npm run lint`, `npm run typecheck` and the tests of `src/app` and `src/features/home` still pass
-
 ### E2E
 
 - [x] 1.22 Add `ERAS-FE-React/e2e/user-manuals.spec.ts`, a smoke test with no AC key, tagged as the other specs: each role (Guest included) sees "User Manuals" in the side menu and opens the page, and verify `npm run e2e` passes in mocked mode
+- [x] 1.23 Fix the visual differences found in validation round 1 (F-1 to F-3 of the Validation log): menu entry padding and icon gap, and the width of the Home key figure cards, all as theme tokens, and verify `npm run lint`, `npm run typecheck` and the tests of `src/app` and `src/features/home` still pass (no AC: a visual parity fix, which jsdom cannot test)
 
 ## 2. Verification
 

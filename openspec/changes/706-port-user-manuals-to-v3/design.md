@@ -99,7 +99,7 @@ All tests are Vitest + React Testing Library + MSW (`renderWithProviders`), each
 | AC-13 | FE-React | same file: a 500 with no code on the download shows the generic message and saves nothing |
 | AC-14 | FE-React | same file: a failed download then a successful one clears the message and saves the second file |
 
-Helper tests with no AC tag: `src/core/http/api-error.test.ts` (reads `code`, none when missing), `src/core/http/http.test.ts` (a Blob error body is read as Problem Details), `src/features/user-manuals/error-message.test.ts`, `api.test.ts`. The i18n tests already fail a missing key in a language.
+Helper tests with no AC tag: `src/core/http/api-error.test.ts` (reads `code`, none when missing), `src/core/http/http.test.ts` (a Blob error body is read as Problem Details), `src/features/user-manuals/error-message.test.ts`. The calls of `api.ts` are proved by the AC-4, AC-7 and AC-8 tests. The i18n tests already fail a missing key in a language.
 
 ## Risks / Trade-offs
 

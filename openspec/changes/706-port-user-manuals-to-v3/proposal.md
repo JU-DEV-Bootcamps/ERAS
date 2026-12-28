@@ -53,7 +53,7 @@ ERAS v3 (the React client) has no User Manuals page, so a user of v3 cannot find
 
 How to run: local stack (`docker compose up --build`, backend on :8080, Keycloak on :18080) and the v3 client with `cd ERAS-FE-React && npm run dev` (http://localhost:5173). Hard refresh (Ctrl+F5). Compare with v2 on http://localhost:4200 with the same user. Users: an Administrator, an Officer, a Professional and a Guest. Viewport: wide (≥ 1024px) and narrow (< 1024px). For AC-9 to AC-13 the backend must fail in the way the scenario says (remove or rename the manifest or a file in `manuals/`; use an undeclared id in the URL). Open the browser's Network tab to check the download request.
 
-Scope: the page and the side menu of v3 only. Tasks 1.21 (visual parity with v2) and 2.2 (AC traceability) are what this round checks by hand; 2.2 is the verification group and stays open until `/sdd-verify`.
+Scope: the page and the side menu of v3 only. Tasks 1.21 (visual parity with v2) and 2.2 (AC traceability) are what this round checks by hand; 2.2 is the verification group and was closed by `/sdd-verify` after this round.
 
 | Ref | Scenario (steps) | Expected result | Result (✅/❌/n.a.) | Notes |
 |---|---|---|---|---|
